@@ -4,10 +4,7 @@ src-git routing https://github.com/openwrt/routing.git;openwrt-25.12
 src-git telephony https://github.com/openwrt/telephony.git;openwrt-25.12
 src-git video https://github.com/openwrt/video.git;openwrt-25.12
 
-# OpenFi 6C 自己的包放在独立仓库 openfi-packages（风扇 + 公共库），
-# 这里以 feed 形式拉取；改包只要动那个仓库，固件构建时自动取最新。
-# 5G 模组全功能面板（钉 v4.0.9；仓库根目录下是 luci-app-5gmodem/）
-src-git 5gmodem https://github.com/fildunsky/luci-app-5gmodem.git;v4.0.9
-
-# OpenFi 6C 自家的两个包（风扇 / 公共库）—— 独立仓库，改包不用动固件树
-src-git openfi https://github.com/676791huang/openfi-packages.git;main
+# OpenFi 6C 自己的包不再走 feed —— 直接放在 package/openfi/ 下:
+#   风扇 luci-app-openfi-fan / 5G 面板 luci-app-openfi-modem /
+#   短信 luci-app-openfi-sms / 公共库 openfi-lib
+# 少一层拉取就少一处会坏的地方;改包直接改树,不用等另一个仓库 push。

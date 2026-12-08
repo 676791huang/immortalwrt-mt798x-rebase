@@ -159,13 +159,13 @@ mediatek_setup_interfaces()
 		ucidef_set_interface_lan "eth0"
 		;;
 	openfi,6c)
-		# 实体口是 LAN(gmac1 = eth1)。【不能沿用 eth0】—— 那是 gmac0 的
-		# 2500base-x 固定链路,板上没有对应接口也没有 PHY。
+		# 实体口是 LAN(gmac1 = eth1),WAN 是 USB 模组的 NCM/RNDIS 网口 usb0。
+		# 【不能沿用 eth0】—— 那是 gmac0 那条 2500base-x 固定链路,
+		# 板上没有对应接口、也没有 PHY,把它当 LAN 会得到一块没有网络的板子。
 		#
-		# WAN 不在这里写死:luci-app-5gmodem 自己建并接管 `modem` 接口
-		# (proto=mbim + /dev/cdc-wdm0 时模组在 MBIM 模式;模组切到 NCM 后
-		# 该接口的 proto/device 会跟着变,板级不用管;旧 96-openfi-5gmodem 已删)。
-		ucidef_set_interface_lan "eth1"
+		# 模组在 MBIM 模式时没有 usb0;这时在 LuCI -> 5G 模组 -> USB 数据模式
+		# 里切到 NCM(5) 或 RNDIS(3),模组重新枚举后 usb0 出现,wan 自动 dhcp 上网。
+		ucidef_set_interfaces_lan_wan "eth1" "usb0"
 		;;
 	viettel,32x6|\
 	wirelesstag,zx7981pd-ubootmod)

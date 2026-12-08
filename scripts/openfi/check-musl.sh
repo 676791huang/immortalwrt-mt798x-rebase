@@ -102,6 +102,8 @@ build_one() {
 }
 
 build_one luci-app-openfi-fan   openfi-fan   "-I$L"
+build_one luci-app-openfi-modem openfi-modem "-I$L"
+build_one luci-app-openfi-sms   openfi-sms   "-I$L"
 
 echo
 if [ "$bad" -eq 0 ]; then

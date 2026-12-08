@@ -48,11 +48,8 @@ src-git telephony https://github.com/openwrt/telephony.git;openwrt-25.12
 src-git video     https://github.com/openwrt/video.git;openwrt-25.12
 ```
 
-我们只在末尾**追加**了一条 5G 面板的 feed（钉版本，避免上游漂移）：
-
-```
-src-git 5gmodem https://github.com/fildunsky/luci-app-5gmodem.git;v4.0.9
-```
+我们**不再追加任何外部 feed**：OpenFi 6C 自己的包（风扇 / 5G 面板 / 短信 / 公共库）
+源码直接放在本树 `package/openfi/` 下，少一层拉取、改包直接改树。
 
 另外，外部设备 HNAT 相关实现沿用自
 [`padavanonly/immortalwrt-mt798x-6.6`](https://github.com/padavanonly/immortalwrt-mt798x-6.6)
@@ -69,8 +66,10 @@ src-git 5gmodem https://github.com/fildunsky/luci-app-5gmodem.git;v4.0.9
 |---|---|
 | `target/linux/mediatek/dts/mt7981b-openfi-6c.dts` | 设备树（LED / 按键 / GPIO 引出） |
 | `defconfig/openfi6c.config` | 本设备的构建配置 |
-| `openfi-packages` 仓库的 `luci-app-openfi-fan/` | 风扇控制（C 程序 + LuCI 页面 + 物理开关 + uci-defaults）；以 feed 拉取，不再放在本树 |
-| `openfi-packages` 仓库的 `openfi-lib/` | 公共库；以 feed 拉取 |
+| `package/openfi/luci-app-openfi-fan/` | 风扇控制（C 程序 + LuCI 页面 + 物理开关 + uci-defaults） |
+| `package/openfi/luci-app-openfi-modem/` | 5G 模组面板（信号/温度/AT 终端/USB 数据模式切换） |
+| `package/openfi/luci-app-openfi-sms/` | 短信收发与存储 |
+| `package/openfi/openfi-lib/` | 三个应用包共用的静态库（UCI / sysfs / AT / 温度 / 风扇） |
 | `scripts/openfi/` | 一致性检查、LED 检查、musl 检查、同步到树 |
 | `files/etc/config/sqm`、`files/etc/config/turboacc` | 出场网络调优（CAKE 整形、关掉 turboacc 的 HNAT 快路） |
 | `files/etc/sysctl.d/99-openfi-net-tweaks.conf` | 延迟 / 缓冲区调优 |
@@ -86,13 +85,14 @@ src-git 5gmodem https://github.com/fildunsky/luci-app-5gmodem.git;v4.0.9
 | `target/linux/mediatek/filogic/base-files/etc/board.d/01_leds` | 追加灯名映射；修掉上游给本板抄错的条目 | 上游引用了本板不存在的 `green:lan` / `eth0`，灯不会亮 |
 | `target/linux/mediatek/filogic/base-files/etc/board.d/02_network` | 追加板级网络（WAN/LAN 映射） | 默认网络配置 |
 | `target/linux/mediatek/files-6.12/.../mtk_hnat/hnat.c`、`hnat.h`、`hnat_debugfs.c`、`hnat_nf_hook.c` | 修 NULL 解引用、越界写、double free、锁与 probe 错误路径 | 上游这几处会崩；修复对通用设备也成立 |
-| `feeds.conf.default` | 末尾追加 `5gmodem` feed | 5G 面板改用 `luci-app-5gmodem`（官方五个 feed 未动） |
+| `feeds.conf.default` | 官方五个 feed 不动，也不追加任何外部 feed | 自研包都在 `package/openfi/` 树内 |
 | `README.md`、`ATTRIBUTION.md` | 重写为当前分支模型 | 原来的快照/补丁式说明已过时 |
 
 ### 不再包含
 
-早期方向里的自研 `luci-app-openfi-modem` / `luci-app-openfi-sms` 已从产品线移除：
-面板、短信、锁频、温度遥测全部交给 `5gmodem`，树里只留风扇包和公共库。
+自研的 `luci-app-openfi-modem` / `luci-app-openfi-sms` **已回归树内**（`package/openfi/`），
+不再依赖外部面板项目；WAN 由板级 `02_network` 直接绑 `usb0`（模组 NCM/RNDIS 模式），
+硬件加速由 `turboacc` 出厂默认 `mediatek_hnat`。
 
 **除此之外，`target/`（除上表）、`package/`（除 `package/openfi/`）、`include/`、
 `toolchain/`、`feeds.conf.default` 的官方部分，全部保持上游原样。**

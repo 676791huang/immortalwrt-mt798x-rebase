@@ -297,16 +297,16 @@ jobs:
           timeout 600 ./scripts/feeds install -a \
             || { echo "::error::feeds 安装超时"; exit 1; }
           echo "包版本(当前提交): $(git rev-parse --short HEAD 2>/dev/null || echo '?')"
-          ls package/feeds/openfi/ 2>/dev/null || true
+          ls package/openfi/ 2>/dev/null || true
 
-      # ── feed 包自检（feeds 装完才能查）────────────────────────────────
-      - name: 自检（feed 里的 openfi 包）
+      # ── 树内 openfi 包自检 ─────────────────────────────────────────
+      - name: 自检（树内 openfi 包）
         run: |
           set -eu
           fail=0
-          for p in luci-app-openfi-fan openfi-lib; do
-            d="package/feeds/openfi/$p"
-            [ -d "$d" ] || { echo "::error::feed 里没有 $p —— 检查 feeds.conf.default 的 openfi 源"; fail=1; continue; }
+          for p in luci-app-openfi-fan luci-app-openfi-modem luci-app-openfi-sms openfi-lib; do
+            d="package/openfi/$p"
+            [ -d "$d" ] || { echo "::error::树里没有 package/openfi/$p"; fail=1; continue; }
             f="$d/Makefile"
             grep -qE '^[[:space:]]*/\*|^[[:space:]]*\*/' "$f" \
               && { echo "::error::$f 里有 C 风格注释，make 解析会失败"; fail=1; }
@@ -370,7 +370,7 @@ jobs:
             && { echo "::error::initramfs 被打开了 —— 我们只发 sysupgrade，不需要它"; exit 1; } || true
           echo "OK: initramfs 已关闭"
 
-          for s in luci-app-openfi-fan luci-app-5gmodem luci-proto-mbim modemmanager; do
+          for s in luci-app-openfi-fan luci-app-openfi-modem luci-app-openfi-sms; do
             grep -q "^CONFIG_PACKAGE_${s}=y" .config \
               || { echo "::error::${s} 没进 .config"; exit 1; }
             echo "OK: ${s}=y"
@@ -594,11 +594,11 @@ jobs:
           |---|---|
           | 底座 | `chasey-dev/immortalwrt-mt798x-rebase` @ `25.12`（内核 6.12.118） |
           | WiFi | 联发科闭源 `mt_wifi`（2.4G / 5G）+ WED/PPE 驱动 |
-          | 加速 | turboacc 默认 **关 HNAT 快路**（实测开启会丢 UDP/DNS），BBR 开 |
-          | WAN | 5G 模组 `RM500U-CN`：NCM 自拨（`usb0` / dhcp）即可上网 |
-          | 模组面板 | `luci-app-5gmodem` 完整版（状态/短信/AT 终端/锁频/USSD/温度） |
-          | 风扇 | `luci-app-openfi-fan`（读 5gmodem 的 `/tmp/5gmodem/tele.json`） |
-          | 延迟控制 | 不编入 SQM/CAKE（实测 5G 链路抖动压不住，整套移除） |
+          | 加速 | turboacc 默认 **开 HNAT 快路**（`fastpath=mediatek_hnat`），BBR 开；遇到 DNS 异常改 `disabled` |
+          | WAN | 5G 模组 `RM500U-CN`：NCM/RNDIS 模式下的 `usb0` / dhcp 自动上网 |
+          | 模组面板 | `luci-app-openfi-modem`（信号/温度/AT 终端/USB 数据模式切换：NCM · RNDIS · MBIM） |
+          | 风扇 | `luci-app-openfi-fan`（读 `luci-app-openfi-modem` 采到的模组温度） |
+          | 延迟控制 | 不编入 SQM/CAKE；开了 HNAT 也本来就不该开整形 |
 
           ### 刷机
 
@@ -612,9 +612,11 @@ jobs:
 
           ### 刷完请注意
 
-          - 首次开机会自动探测模组并接管 `wan`，约 30~60 秒后上网；期间面板可能显示"检测中"
-          - 想换 MBIM（路由器侧拨号）：先在 AT 终端跑 `AT+QCFG="usbnet",2` 再 `AT+CFUN=1,1`
-          - 回退硬件加速：`uci set turboacc.config.fastpath='mediatek_hnat'`
+          - 出厂 WAN = `usb0`（模组需在 **NCM(5)** 或 RNDIS(3) 模式）。模组如果停在 MBIM 模式，
+            没有 `usb0` 就上不了网：进 LuCI → 5G 模组 → USB 数据模式，切 NCM 或 RNDIS，
+            模组重新枚举后 `wan` 会自动 dhcp 拿到地址（十几秒）
+          - 想用 MBIM（路由器侧拨号）：本固件默认不带 mbim 协议栈，别切 MBIM
+          - HNAT 若导致 DNS 异常：`uci set turboacc.config.fastpath='disabled' && uci commit turboacc && reboot`
 
           ### 附件
 
