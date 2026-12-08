@@ -162,8 +162,9 @@ mediatek_setup_interfaces()
 		# 实体口是 LAN(gmac1 = eth1)。【不能沿用 eth0】—— 那是 gmac0 的
 		# 2500base-x 固定链路,板上没有对应接口也没有 PHY。
 		#
-		# WAN 不在这里写死:5G 模组可能是 NCM(usb0) 或 MBIM(cdc-wdm0/wwan0),
-		# 两个接口由 /etc/uci-defaults/96-openfi-5gmodem 同时创建,哪个设备在哪个起来。
+		# WAN 不在这里写死:luci-app-5gmodem 自己建并接管 `modem` 接口
+		# (proto=mbim + /dev/cdc-wdm0 时模组在 MBIM 模式;模组切到 NCM 后
+		# 该接口的 proto/device 会跟着变,板级不用管;旧 96-openfi-5gmodem 已删)。
 		ucidef_set_interface_lan "eth1"
 		;;
 	viettel,32x6|\
