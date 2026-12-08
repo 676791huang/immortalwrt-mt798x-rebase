@@ -69,7 +69,8 @@ on:
     paths:
       - 'defconfig/**'
       - 'feeds.conf.default'
-      # 我们自己的包和检查脚本
+      # 我们自己的包（树内 package/openfi/）和检查脚本
+      - 'package/openfi/**'
       - 'scripts/openfi/**'
       # 设备支持
       - 'target/linux/mediatek/dts/mt7981b-openfi-6c.dts'
