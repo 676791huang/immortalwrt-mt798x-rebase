@@ -863,10 +863,12 @@ static unsigned int do_hnat_ge_to_ext(struct sk_buff *skb, const char *func)
 
 	if (IS_HQOS_MODE && eth_hdr(skb)->h_proto == HQOS_MAGIC_TAG) {
 		skb = skb_unshare(skb, GFP_ATOMIC);
-		/* skb_unshare() freed the original skb; report it consumed so the
-		 * caller does not free it a second time */
+		/* skb_unshare() freed the original skb; return 0 so the caller
+		 * takes its "!ret -> NF_STOLEN" path.  Returning NF_STOLEN (2)
+		 * here would land in the caller's drop path (NF_DROP) and free
+		 * the already-freed skb a second time. */
 		if (!skb)
-			return NF_STOLEN;
+			return 0;
 
 		if (unlikely(!pskb_may_pull(skb, VLAN_HLEN)))
 			return NF_ACCEPT;
