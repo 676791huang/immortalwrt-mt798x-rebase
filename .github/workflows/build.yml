@@ -370,10 +370,16 @@ jobs:
             && { echo "::error::initramfs 被打开了 —— 我们只发 sysupgrade，不需要它"; exit 1; } || true
           echo "OK: initramfs 已关闭"
 
-          for s in luci-app-openfi-fan luci-app-5gmodem luci-proto-mbim modemmanager kmod-sched-cake sqm-scripts; do
+          for s in luci-app-openfi-fan luci-app-5gmodem luci-proto-mbim modemmanager; do
             grep -q "^CONFIG_PACKAGE_${s}=y" .config \
               || { echo "::error::${s} 没进 .config"; exit 1; }
             echo "OK: ${s}=y"
+          done
+          # SQM/CAKE 已整套移除（见 defconfig 注释）：确认没被别的依赖悄悄带回来
+          for s in sqm-scripts kmod-sched-cake; do
+            grep -q "^CONFIG_PACKAGE_${s}=y" .config \
+              && { echo "::error::${s} 又进 .config 了 —— SQM 已整套移除"; exit 1; } || true
+            echo "OK: ${s} 不在 .config"
           done
           grep -q "^CONFIG_PACKAGE_openfi-lib=" .config \
             || { echo "::error::openfi-lib 没被依赖带进来"; exit 1; }
@@ -586,13 +592,13 @@ jobs:
 
           | 项目 | 值 |
           |---|---|
-          | 底座 | `chasey-dev/immortalwrt-mt798x-rebase` @ `25.12`（内核 6.12.112） |
+          | 底座 | `chasey-dev/immortalwrt-mt798x-rebase` @ `25.12`（内核 6.12.118） |
           | WiFi | 联发科闭源 `mt_wifi`（2.4G / 5G）+ WED/PPE 驱动 |
-          | 加速 | turboacc 默认 **关 HNAT 快路**（把包留给 CPU 的 qdisc），BBR 开 |
+          | 加速 | turboacc 默认 **关 HNAT 快路**（实测开启会丢 UDP/DNS），BBR 开 |
           | WAN | 5G 模组 `RM500U-CN`：NCM 自拨（`usb0` / dhcp）即可上网 |
           | 模组面板 | `luci-app-5gmodem` 完整版（状态/短信/AT 终端/锁频/USSD/温度） |
           | 风扇 | `luci-app-openfi-fan`（读 5gmodem 的 `/tmp/5gmodem/tele.json`） |
-          | 延迟控制 | `sqm-scripts` + CAKE 已编入，**出场关闭**；测速后填带宽再开 |
+          | 延迟控制 | 不编入 SQM/CAKE（实测 5G 链路抖动压不住，整套移除） |
 
           ### 刷机
 
@@ -607,9 +613,8 @@ jobs:
           ### 刷完请注意
 
           - 首次开机会自动探测模组并接管 `wan`，约 30~60 秒后上网；期间面板可能显示"检测中"
-          - 想用 SQM 压延迟：LuCI → 网络 → SQM QoS，接口 `wan`，下载/上传填实测速率的 90%
           - 想换 MBIM（路由器侧拨号）：先在 AT 终端跑 `AT+QCFG="usbnet",2` 再 `AT+CFUN=1,1`
-          - 回退硬件加速：`uci set turboacc.config.fastpath='mediatek_hnat'` 并关掉 SQM
+          - 回退硬件加速：`uci set turboacc.config.fastpath='mediatek_hnat'`
 
           ### 附件
 
