@@ -65,6 +65,123 @@ function tempTxt(v) {
 	return (v === null || v === undefined || v <= -100) ? '—' : v + ' °C';
 }
 
+/* ---- 流量统计:格式化 + 卡片样式 ---- */
+var TR_BIN = '/usr/lib/openfi/traffic.sh';
+
+function fmtBytes(v) {
+	var n = parseInt(v, 10);
+
+	if (isNaN(n) || n <= 0)
+		return '0 B';
+	if (n < 1024)
+		return n + ' B';
+	if (n < 1024 * 1024)
+		return (n / 1024).toFixed(1) + ' KB';
+	if (n < 1024 * 1024 * 1024)
+		return (n / 1048576).toFixed(1) + ' MB';
+	return (n / 1073741824).toFixed(2) + ' GB';
+}
+
+function fmtRate(v) {
+	var n = parseInt(v, 10);
+
+	if (isNaN(n) || n <= 0)
+		return '0 B/s';
+	return fmtBytes(n) + '/s';
+}
+
+var TR_CSS = ''
+	+ '.of-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.2em,1fr));gap:.6em;margin:.7em 0 .2em}'
+	+ '.of-card{border:1px solid rgba(125,125,125,.28);border-radius:.55em;padding:.7em .85em;'
+	+ 'background:rgba(125,125,125,.06);min-width:0}'
+	+ '.of-card .k{font-size:.74em;opacity:.62;letter-spacing:.04em;white-space:nowrap}'
+	+ '.of-card .v{font-size:1.34em;font-weight:600;line-height:1.3;margin-top:.12em;'
+	+ 'font-variant-numeric:tabular-nums;overflow-wrap:anywhere}'
+	+ '.of-card .s{font-size:.72em;opacity:.55;margin-top:.1em}'
+	+ '.of-rx{color:#2f6fed}.of-tx{color:#1f9d55}'
+	+ '.of-chart{display:flex;align-items:flex-end;gap:2px;height:74px;margin:.7em 0 .15em;'
+	+ 'padding-top:.2em;border-bottom:1px solid rgba(125,125,125,.28)}'
+	+ '.of-bar{flex:1;min-height:2px;border-radius:2px 2px 0 0;'
+	+ 'background:linear-gradient(180deg,#5b9bff,#2f6fed);opacity:.9}'
+	+ '.of-bar:hover{opacity:1}'
+	+ '.of-axis{display:flex;justify-content:space-between;font-size:.66em;opacity:.5;margin-top:.25em}'
+	+ '.of-quota{height:.5em;border-radius:.3em;background:rgba(125,125,125,.2);overflow:hidden;margin-top:.45em}'
+	+ '.of-quota>i{display:block;height:100%;background:#2f6fed;border-radius:.3em;transition:width .3s}'
+	+ '.of-actions{display:flex;gap:.5em;flex-wrap:wrap;margin-top:.7em}';
+
+function trafficCard(key, val, sub, cls) {
+	return E('div', { 'class': 'of-card' }, [
+		E('div', { 'class': 'k' }, key),
+		E('div', { 'class': 'v ' + (cls || '') }, val),
+		sub ? E('div', { 'class': 's' }, sub) : ''
+	]);
+}
+
+function buildTraffic(t) {
+	if (!t || t.ok === false)
+		return E('p', { 'class': 'cbi-section-descr' }, _('还没有流量数据（采样服务刚开始跑，等 1 分钟再刷新）。'));
+
+	var total = (t.total_rx || 0) + (t.total_tx || 0);
+	var month = (t.month_rx || 0) + (t.month_tx || 0);
+	var day = (t.day_rx || 0) + (t.day_tx || 0);
+	var quota = parseInt(t.quota_mb || 0, 10);
+	var cards = [
+		trafficCard(_('今日'), fmtBytes(day), _('下 ') + fmtBytes(t.day_rx) + ' · 上 ' + fmtBytes(t.day_tx)),
+		trafficCard(_('本月'), fmtBytes(month), _('下 ') + fmtBytes(t.month_rx) + ' · 上 ' + fmtBytes(t.month_tx)),
+		trafficCard(_('累计'), fmtBytes(total), _('下 ') + fmtBytes(t.total_rx) + ' · 上 ' + fmtBytes(t.total_tx)),
+		trafficCard(_('当前速率'), fmtRate((t.rate_rx || 0) + (t.rate_tx || 0)),
+			_('下 ') + fmtRate(t.rate_rx) + ' · 上 ' + fmtRate(t.rate_tx))
+	];
+
+	/* 本月每天一根柱子：高度按最大值归一化，title 里带具体数值 */
+	var series = t.series || [];
+	var max = 1;
+
+	series.forEach(function (s) { max = Math.max(max, (s[1] || 0) + (s[2] || 0)); });
+	var bars = series.map(function (s) {
+		var v = (s[1] || 0) + (s[2] || 0);
+		var h = v > 0 ? Math.max(3, Math.round(v / max * 100)) : 1;
+
+		return E('div', {
+			'class': 'of-bar',
+			'style': 'height:' + h + '%',
+			'title': s[0] + '：下 ' + fmtBytes(s[1]) + ' / 上 ' + fmtBytes(s[2])
+		});
+	});
+
+	var out = [ E('style', {}, TR_CSS), E('div', { 'class': 'of-cards' }, cards) ];
+
+	if (quota > 0) {
+		var pct = Math.min(100, Math.round(month / (quota * 1048576) * 100));
+
+		out.push(E('div', { 'class': 'of-quota' }, E('i', { 'style': 'width:' + pct + '%' })));
+		out.push(E('div', { 'class': 'of-axis' },
+			[ E('span', {}, _('本月已用 ') + pct + '% (' + fmtBytes(month) + ' / ' + quota + ' MB)') ]));
+	}
+
+	if (bars.length) {
+		out.push(E('div', { 'class': 'of-chart' }, bars));
+		out.push(E('div', { 'class': 'of-axis' }, [
+			E('span', {}, series.length ? series[0][0].slice(5) : ''),
+			E('span', {}, _('本月每日流量（下+上）')),
+			E('span', {}, series.length ? series[series.length - 1][0].slice(5) : '')
+		]));
+	}
+
+	out.push(E('div', { 'class': 'of-actions' }, E('button', {
+		'class': 'btn cbi-button cbi-button-reset',
+		'click': ui.createHandlerFn(null, function () {
+			if (!confirm(_('把“累计”清零？每天/每月的记录会保留。')))
+				return;
+			return fs.exec(TR_BIN, [ 'reset' ]).then(function () {
+				ui.addNotification(null, E('p', {}, _('已清零')), 'info');
+			}).catch(function () {});
+		})
+	}, _('清零累计'))));
+
+	return E('div', {}, out);
+}
+
 function row(k, v) {
 	return E('tr', { 'class': 'tr' }, [
 		E('td', { 'class': 'td left', 'width': '32%' }, k),
@@ -124,6 +241,25 @@ return view.extend({
 		var self = this;
 		var statusBox = E('div', { 'class': 'cbi-section', 'id': 'modem-status' },
 			buildStatus(st));
+
+		/* ---- 流量统计 ---- */
+		var trafficBody = E('div', {}, E('p', { 'class': 'spinning' }, _('读取中…')));
+		var trafficBox = E('div', { 'class': 'cbi-section' }, [
+			E('h3', {}, _('流量统计')),
+			E('div', { 'class': 'cbi-section-descr' },
+				_('路由器侧每 60 秒采样一次模组计数，累计成今日 / 本月 / 累计用量，'
+				+ '并画出本月每天的用量。数据存在 /etc/openfi-traffic，重启不丢。')),
+			trafficBody
+		]);
+
+		function trafficRefresh() {
+			return fs.exec(TR_BIN, [ 'show' ]).then(function (r) {
+				dom.content(trafficBody, buildTraffic(jparse(r.stdout)));
+			}).catch(function () {
+				dom.content(trafficBody,
+					E('p', { 'class': 'cbi-section-descr' }, _('读不到流量统计。')));
+			});
+		}
 
 		function refresh() {
 			return fs.exec(BIN, ['status']).then(function (r) {
@@ -286,12 +422,14 @@ return view.extend({
 		]);
 
 		umRefresh();
-		poll.add(function () { return refresh(); }, POLL_SECS);
+		trafficRefresh();
+		poll.add(function () { trafficRefresh(); return refresh(); }, POLL_SECS);
 
 		return E('div', {}, [
 			E('h2', {}, _('5G 模组')),
 			statusBox,
 			actions,
+			trafficBox,
 			umBox,
 			E('h2', {}, _('调试')),
 			atBox

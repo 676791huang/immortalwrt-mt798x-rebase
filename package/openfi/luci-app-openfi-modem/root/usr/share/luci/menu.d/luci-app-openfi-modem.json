@@ -5,7 +5,12 @@
 		"action": { "type": "firstchild" },
 		"depends": { "acl": [ "luci-app-openfi-modem" ] }
 	},
-	"admin/modem/status": {
+	"admin/modem/stats": {
+		"title": "流量统计",
+		"order": 15,
+		"action": { "type": "view", "path": "openfi/stats" },
+		"depends": { "acl": [ "luci-app-openfi-modem" ] }
+	},	"admin/modem/status": {
 		"title": "5G 模组",
 		"order": 10,
 		"action": { "type": "view", "path": "openfi/modem" },

@@ -41,6 +41,21 @@
 				],
 				"/usr/sbin/openfi-usbmode set 5": [
 					"exec"
+				],
+				"/usr/lib/openfi/traffic.sh": [
+					"exec"
+				],
+				"/usr/lib/openfi/traffic.sh history": [
+					"exec"
+				],
+				"/usr/lib/openfi/traffic.sh series": [
+					"exec"
+				],
+				"/usr/lib/openfi/traffic.sh show": [
+					"exec"
+				],
+				"/usr/lib/openfi/traffic.sh reset": [
+					"exec"
 				]
 			},
 			"uci": [
@@ -85,6 +100,21 @@
 					"exec"
 				],
 				"/usr/sbin/openfi-usbmode set 5": [
+					"exec"
+				],
+				"/usr/lib/openfi/traffic.sh": [
+					"exec"
+				],
+				"/usr/lib/openfi/traffic.sh history": [
+					"exec"
+				],
+				"/usr/lib/openfi/traffic.sh series": [
+					"exec"
+				],
+				"/usr/lib/openfi/traffic.sh show": [
+					"exec"
+				],
+				"/usr/lib/openfi/traffic.sh reset": [
 					"exec"
 				]
 			},

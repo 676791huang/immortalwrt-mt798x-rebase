@@ -171,3 +171,11 @@ workflow 遇到冲突会**一个字节都不推**，只开一个 `上游同步�
 - CI 有五层缓存（dl / feeds / 工具链 / 内核与包编译目录 / ccache），
   第一次约 60~90 分钟，之后 15~25 分钟。
 - 换分支名的话，记得把 `build.yml` 里的 `push.branches` 一起改掉。
+
+### 第三方代码（统计页外观）
+
+「流量统计」页(`package/openfi/luci-app-openfi-modem/htdocs/.../stats.js` 以及
+`pkg-base.css`、`stats.css`)的**页面外观、CSS 和 canvas 折线图引擎**搬运自
+[`fildunsky/luci-app-5gmodem`](https://github.com/fildunsky/luci-app-5gmodem)(GPL-3.0);
+数据采集与统计逻辑(`traffic.sh` / `openfi-traffic` 服务)是我们自己写的,与上游无关。
+相关文件按 GPL-3.0 使用,注意与本树 GPL-2.0 的差异。
