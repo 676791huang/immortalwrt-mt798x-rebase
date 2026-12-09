@@ -71,7 +71,8 @@ read_counter_netdev() {
 
 day_get() {
 	[ -f "$1" ] || return 0
-	awk -v d="$2" '$1 == d { print $2, $3; exit }' "$1" 2>/dev/null
+	# 注意用 %.0f 而不是 %d: busybox awk 的 %d 是 32 位,单月超过 2GB 会被截成 2147483647
+	awk -v d="$2" '$1 == d { printf "%.0f %.0f\n", $2, $3; exit }' "$1" 2>/dev/null
 }
 
 record_day() {
@@ -148,7 +149,7 @@ history)
 		[ -f "$f" ] || continue
 		[ "$first" = 1 ] || printf ','
 		first=0
-		awk -v m="$(basename "$f")" '{ rx += $2; tx += $3 } END { printf "{\"month\":\"%s\",\"rx\":%d,\"tx\":%d}", m, rx + 0, tx + 0 }' "$f"
+		awk -v m="$(basename "$f")" '{ rx += $2; tx += $3 } END { printf "{\"month\":\"%s\",\"rx\":%.0f,\"tx\":%.0f}", m, rx + 0, tx + 0 }' "$f"
 	done
 	printf ']}\n'
 	;;
@@ -160,7 +161,7 @@ series)
 		{
 			if (n++) printf ","
 			# t rsrp sinr temp rx tx
-			printf "{\"t\":%d,\"rsrp\":%d,\"sinr\":%d,\"temp\":%d,\"rx\":%d,\"tx\":%d}", $1, $2, $3, $4, $5, $6
+			printf "{\"t\":%.0f,\"rsrp\":%.0f,\"sinr\":%.0f,\"temp\":%.0f,\"rx\":%.0f,\"tx\":%.0f}", $1, $2, $3, $4, $5, $6
 		}
 		END { printf "]}\n" }
 	' "$DIR/series"
@@ -171,7 +172,7 @@ show)
 	m=$(now_month)
 	d=$(now_date)
 	MON_RX=0; MON_TX=0
-	[ -f "$DIR/$m" ] && set -- $(awk '{ rx += $2; tx += $3 } END { printf "%d %d\n", rx + 0, tx + 0 }' "$DIR/$m" 2>/dev/null)
+	[ -f "$DIR/$m" ] && set -- $(awk '{ rx += $2; tx += $3 } END { printf "%.0f %.0f\n", rx + 0, tx + 0 }' "$DIR/$m" 2>/dev/null)
 	MON_RX=${1:-0}; MON_TX=${2:-0}
 
 	set -- $(day_get "$DIR/$m" "$d")

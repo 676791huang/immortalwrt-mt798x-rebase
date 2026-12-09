@@ -351,13 +351,23 @@ static int fetch_unread(const struct sms_cfg *c)
 			del_idx[n_del++] = i;
 	}
 
-	/* ★ 读完再统一删。边读边删会让后面的索引前移,漏读。 */
-	for (int i = 0; i < n_del; i++) {
+	/*
+	 * ★ 读完再统一删。边读边删会让后面的索引前移,漏读。
+	 * ★ 必须【从大到小】删: 先删小索引会让后面编号前移,
+	 *   再按原编号删就报 CME ERROR —— 真机上表现为每次轮询刷一屏
+	 *   "AT+CMGD=36 失败(CME ERROR)"。
+	 * ★ CME/CMS ERROR 通常是"该位置本来就没短信",不算故障,只记 debug。
+	 */
+	for (int i = n_del - 1; i >= 0; i--) {
 		char cmd[24];
 
 		snprintf(cmd, sizeof(cmd), "AT+CMGD=%d", del_idx[i]);
-		if (at_cmd(&port, cmd, c->timeout_ms, &r) != 0 || r.result != AT_RES_OK)
-			olog_warn("AT+CMGD=%d 失败(%s)", del_idx[i], at_result_str(r.result));
+		if (at_cmd(&port, cmd, c->timeout_ms, &r) != 0 || r.result != AT_RES_OK) {
+			if (r.result == AT_RES_CME || r.result == AT_RES_CMS)
+				olog_dbg("AT+CMGD=%d 空位置(%s)", del_idx[i], at_result_str(r.result));
+			else
+				olog_warn("AT+CMGD=%d 失败(%s)", del_idx[i], at_result_str(r.result));
+		}
 	}
 
 	/* 顺便把短信中心号读出来(发的时候要用)*/

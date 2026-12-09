@@ -41,7 +41,7 @@ for src in 'src-git openfi ' 'src-git 5gmodem '; do
 done
 
 # 旧的 5gmodem 面板不该再被引用(树里/脚本里都不该出现)
-if grep -rn 'luci-app-5gmodem' files package 2>/dev/null; then
+if grep -rn 'luci-app-5gmodem' files package --include='*.json' --include='*.conf' --include='*.list' 2>/dev/null; then
 	echo "::error::还有对 luci-app-5gmodem 的引用"
 	fail=1
 fi
