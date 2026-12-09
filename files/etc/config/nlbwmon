@@ -1,0 +1,15 @@
+# nlbwmon —— 按 IP/MAC 统计流量
+#
+# 数据库放 /etc/nlbwmon(flash),重启不丢;每小时提交一次,写入量很小。
+# refresh_interval 30s:把仍在建立中的连接的字节数从内核刷新上来
+#   (HNAT 卸载的流也会更新 conntrack 计数,所以能统计到)。
+#
+# 想看历史:LuCI → 状态 → 流量统计(NLBW)。
+config nlbwmon
+	option netlink_buffer_size '524288'
+	option commit_interval '1h'
+	option refresh_interval '30s'
+	option database_directory '/etc/nlbwmon'
+	option database_generations '6'
+	option database_interval '1'
+	option database_limit '10000'

@@ -1,0 +1,4 @@
+#!/bin/sh
+# nlbwmon 的数据库目录:放 flash(重启不丢),首次开机建好
+mkdir -p /etc/nlbwmon
+exit 0
