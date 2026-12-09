@@ -6,7 +6,10 @@ include $(TOPDIR)/rules.mk
 PKG_NAME:=luci-app-openfi-modem
 PKG_VERSION:=1.0.0
 PKG_RELEASE:=1
-PKG_LICENSE:=GPL-2.0-only
+PKG_LICENSE:=GPL-2.0-only AND GPL-3.0-only
+# 注意:GPL-3.0 只针对"流量统计"页搬来的外观/CSS/图表引擎
+# (htdocs/.../view/openfi/{stats.js,stats.css,pkg-base.css}, 来源 fildunsky/luci-app-5gmodem,
+#  见仓库根目录 ATTRIBUTION.md);其余代码与 openfi 其他包同为 GPL-2.0-only。
 PKG_MAINTAINER:=OpenFi 6C
 
 include $(INCLUDE_DIR)/package.mk
