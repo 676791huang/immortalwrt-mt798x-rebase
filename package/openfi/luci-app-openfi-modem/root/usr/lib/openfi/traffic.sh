@@ -21,7 +21,11 @@
 #   reset  把"累计"清零(每天的记录保留)
 
 DIR=/etc/openfi-traffic
-STATE=$DIR/state
+# ★ 状态(上次计数/累计)和 24h 曲线放内存:
+#   曲线每分钟要重写一次(~65KB),写 flash 一年能写掉 30 多 GB,会磨坏 NAND。
+#   month 文件(每天一行)才放 flash —— 那才是需要跨重启保留的历史。
+STATE=/tmp/openfi-traffic-state
+SERIES=/tmp/openfi-traffic-series
 AT_BIN=/usr/sbin/openfi-modem
 mkdir -p "$DIR"
 
@@ -32,8 +36,19 @@ now_epoch() { date +%s; }
 load_state() {
 	TX_LAST=0; RX_LAST=0; TOTAL_TX=0; TOTAL_RX=0; UPDATED=0
 	RATE_TX=0; RATE_RX=0; RATE_TS=0
-	[ -f "$STATE" ] || return 0
-	. "$STATE" 2>/dev/null || true
+	if [ -f "$STATE" ]; then
+		. "$STATE" 2>/dev/null || true
+		return 0
+	fi
+	# 状态在内存里,重启就没了:用每月文件把所有历史加起来重建"累计",
+	# 免得重启后页面上的"累计"突然归零。
+	TOTAL_RX=0; TOTAL_TX=0
+	for f in "$DIR"/[0-9][0-9][0-9][0-9]-[0-9][0-9]; do
+		[ -f "$f" ] || continue
+		set -- $(awk '{ rx += $2; tx += $3 } END { printf "%.0f %.0f\n", rx + 0, tx + 0 }' "$f" 2>/dev/null)
+		TOTAL_RX=$((TOTAL_RX + ${1:-0}))
+		TOTAL_TX=$((TOTAL_TX + ${2:-0}))
+	done
 }
 
 save_state() {
@@ -134,9 +149,9 @@ read)
 	case "$RSRP" in ''|*[!0-9-]*) RSRP='' ;; esac
 	case "$SINR" in ''|*[!0-9-]*) SINR='' ;; esac
 	case "$TMP"  in ''|*[!0-9-]*) TMP=''  ;; esac
-	echo "$TS ${RSRP:--999} ${SINR:--999} ${TMP:--999} $RATE_RX $RATE_TX" >> "$DIR/series"
-	tail -n 1440 "$DIR/series" > "$DIR/series.tmp" 2>/dev/null
-	mv "$DIR/series.tmp" "$DIR/series" 2>/dev/null
+	echo "$TS ${RSRP:--999} ${SINR:--999} ${TMP:--999} $RATE_RX $RATE_TX" >> "$SERIES"
+	tail -n 1440 "$SERIES" > "$SERIES.tmp" 2>/dev/null
+	mv "$SERIES.tmp" "$SERIES" 2>/dev/null
 
 	save_state
 	;;
@@ -155,7 +170,7 @@ history)
 	;;
 
 series)
-	[ -f "$DIR/series" ] || { echo '{"ok":true,"points":[]}'; exit 0; }
+	[ -f "$SERIES" ] || { echo '{"ok":true,"points":[]}'; exit 0; }
 	awk '
 		BEGIN { n = 0; printf "{\"ok\":true,\"points\":[" }
 		{
@@ -164,7 +179,7 @@ series)
 			printf "{\"t\":%.0f,\"rsrp\":%.0f,\"sinr\":%.0f,\"temp\":%.0f,\"rx\":%.0f,\"tx\":%.0f}", $1, $2, $3, $4, $5, $6
 		}
 		END { printf "]}\n" }
-	' "$DIR/series"
+	' "$SERIES"
 	;;
 
 show)

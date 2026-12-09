@@ -355,10 +355,11 @@ return view.extend({
 		};
 
 		apply(traffic, series, history, modem);
+		/* 首帧:render 返回后 DOM 才挂上,延后一点重画一次曲线(否则要等第一次 poll) */
+		window.setTimeout(function () { self.refreshAll(); }, 300);
 		poll.add(function () { return self.refreshAll(); }, POLL_SECS);
 
 		return E('div', {}, [
-			E('h2', {}, _('流量统计')),
 			head, tiles, charts, months, controls
 		]);
 	},
